@@ -67,6 +67,7 @@
 					Download diff
 				</button>
 			</span>
+			-->
 			<span class="p-1">
 				<button class="btn btn-secondary" id="prev-change" title="Go previous change">
 					<span class="bi-arrow-up-circle-fill" />
@@ -77,14 +78,16 @@
 					<span class="bi-arrow-down-circle-fill" />
 				</button>
 			</span>
-			-->
 			<span class="p-1">
 				<button class="btn btn-secondary" id="change-spaces-to-tabs" title="Replace spaces with tabs">
 					<span class="bi-code" />
 				</button>
 			</span>
 			<span class="p-1">
-				<button class="btn btn-secondary" id="reduce-tab" title="Unindent left editor">
+				<button class="btn btn-secondary" id="reduce-tab-lhs" title="Unindent left editor">
+					<span class="bi-unindent" />
+				</button>
+				<button class="btn btn-secondary" id="reduce-tab-rhs" title="Unindent right editor">
 					<span class="bi-unindent" />
 				</button>
 			</span>
@@ -160,17 +163,6 @@
 								<hr class="dropdown-divider">
 							</li>
 							<li><b class="dropdown-item">Diff options</b></li>
-							<li>
-								<div class="dropdown-item">
-									<div class="form-check form-switch">
-										<input class="form-check-input" type="checkbox" role="switch"
-											id="ignore-whitespace">
-										<label class="form-check-label" for="ignore-whitespace">
-											Ignore whitespace
-										</label>
-									</div>
-								</div>
-							</li>
 							<li>
 								<div class="dropdown-item">
 									<div class="form-check form-switch">
@@ -251,12 +243,16 @@
 			}
 		});
 
+		window.mergely = mergely
+		let ignoreWhitespace = false
+
 		mergely.once('updated', () => {
 			// mergely.lhs("    const mergely = new Mergely('#compare', {\n      license: 'lgpl',\n      wrap_lines: false,\n      cmsettings: {\n        mode: 'text/plain',\n        readOnly: false,\n        tabSize: 2\n      }\n    });\n");
 			// mergely.rhs("const mergely = new Mergely('#compare', {\n	license: 'lgpl',\n	wrap_lines: false,\n	cmsettings: {\n		mode: 'text/plain',\n		readOnly: false,\n		tabSize: 2\n	}\n});\n");
 
 			jQuery('#ignore-whitespace').on('click', (ev) => {
-				mergely.options({ ignorews: ev.target.checked });
+				ignoreWhitespace = !ignoreWhitespace;
+				mergely.options({ ignorews: ignoreWhitespace });
 			});
 			jQuery('#ignore-case').on('click', (ev) => {
 				mergely.options({ ignorecase: ev.target.checked });
@@ -286,10 +282,15 @@
 			jQuery('#prev-change').on('click', (ev) => {
 				mergely.scrollToDiff('prev');
 			});
-			jQuery('#reduce-tab').on('click', (ev) => {
-				let leftContent = mergely.get('lhs')
+			jQuery('#reduce-tab-lhs').on('click', (ev) => {
+				let content = mergely.get('lhs')
 
-				mergely.lhs(unTab(leftContent))
+				mergely.lhs(unTab(content))
+			});
+			jQuery('#reduce-tab-rhs').on('click', (ev) => {
+				let content = mergely.get('rhs')
+
+				mergely.rhs(unTab(content))
 			});
 
 			const unTab = (text) => {
