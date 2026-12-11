@@ -79,14 +79,6 @@
 				</button>
 			</span>
 			<span class="p-1">
-				<button class="btn btn-secondary" id="reduce-tab-lhs" title="Unindent left editor">
-					<span class="bi-unindent" />
-				</button>
-				<button class="btn btn-secondary" id="reduce-tab-rhs" title="Unindent right editor">
-					<span class="bi-unindent" />
-				</button>
-			</span>
-			<span class="p-1">
 				<button class="btn btn-secondary" id="ignore-whitespace" title="Ignore whitespace">
 					<span class="bi-body-text" />
 				</button>
@@ -287,27 +279,6 @@
 			jQuery('#prev-change').on('click', (ev) => {
 				mergely.scrollToDiff('prev');
 			});
-			jQuery('#reduce-tab-lhs').on('click', (ev) => {
-				let content = mergely.get('lhs')
-
-				mergely.lhs(unTab(content))
-			});
-			jQuery('#reduce-tab-rhs').on('click', (ev) => {
-				let content = mergely.get('rhs')
-
-				mergely.rhs(unTab(content))
-			});
-
-			const unTab = (text) => {
-				let lines = text.split('\n')
-
-				lines.forEach((line, idx) => {
-  				lines[idx] = line.replace(/\t/, '')
-				})
-
-				lines = lines.join('\n')
-				return lines
-			}
 			jQuery('#dark-mode').on('click', (ev) => {
 				document.body.classList.toggle('dark-mode');
 				document.querySelector('.mergely-editor').classList.toggle('dark-mode');
@@ -386,7 +357,27 @@
 					if (indentMode === 'spaces') return cm.execCommand('insertSoftTab');
 					cm.replaceSelection('\t', 'end', '+input');
 				},
-				'Shift-Tab': (cm) => cm.execCommand('indentLess'),
+				'Shift-Tab': (cm) => {
+					if (indentMode !== 'off') return cm.execCommand('indentLess');
+					// "Leave as is": strip one tab or up to one indent unit of spaces,
+					// without rewriting the line's existing tabs/spaces
+					const unit = cm.getOption('indentUnit');
+					cm.operation(() => {
+						const done = new Set();
+						for (const range of cm.listSelections()) {
+							const from = Math.min(range.anchor.line, range.head.line);
+							const end = range.to();
+							// a selection ending at column 0 doesn't include that line
+							const to = end.ch === 0 && end.line > from ? end.line - 1 : end.line;
+							for (let i = from; i <= to; i++) {
+								if (done.has(i)) continue;
+								done.add(i);
+								const m = cm.getLine(i).match(new RegExp(`^(\\t| {1,${unit}})`));
+								if (m) cm.replaceRange('', { line: i, ch: 0 }, { line: i, ch: m[0].length }, '+unindent');
+							}
+						}
+					});
+				},
 			}));
 
 			// Normalize indentation of any inserted text (typing, paste, drop, load)
