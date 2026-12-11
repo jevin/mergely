@@ -160,6 +160,16 @@
 								</div>
 							</li>
 							<li>
+								<div class="dropdown-item">
+									<label class="form-label mb-1" for="indent-mode">Indentation</label>
+									<select class="form-select form-select-sm" id="indent-mode">
+										<option value="off">Leave as is</option>
+										<option value="tabs">Always tabs</option>
+										<option value="spaces">Always spaces</option>
+									</select>
+								</div>
+							</li>
+							<li>
 								<hr class="dropdown-divider">
 							</li>
 							<li><b class="dropdown-item">Diff options</b></li>
@@ -351,6 +361,112 @@
 				mergely.search(direction, text);
 			});
 		});
+
+		// --- Indentation enforcement (tabs or spaces) ---
+		let indentMode = localStorage.getItem('indentMode') || 'off';
+
+		// Rewrite leading whitespace of a line to pure tabs or pure spaces,
+		// keeping the same visual width.
+		const normalizeIndent = (line, tabSize) => {
+			if (indentMode === 'off') return line;
+			const match = line.match(/^[ \t]*/)[0];
+			if (!match) return line;
+			let width = 0;
+			for (const ch of match) {
+				width = ch === '\t' ? width + tabSize - (width % tabSize) : width + 1;
+			}
+			const indent = indentMode === 'tabs'
+				? '\t'.repeat(Math.floor(width / tabSize)) + ' '.repeat(width % tabSize)
+				: ' '.repeat(width);
+			return indent + line.slice(match.length);
+		};
+
+		const applyIndentOptions = (cm) => {
+			cm.setOption('indentWithTabs', indentMode !== 'spaces');
+		};
+
+		const setupIndentEnforcement = (cm) => {
+			if (!cm || cm.__indentEnforced) return;
+			cm.__indentEnforced = true;
+			applyIndentOptions(cm);
+
+			// Tab key: indent selection, or insert a tab / spaces per mode
+			cm.setOption('extraKeys', Object.assign({}, cm.getOption('extraKeys'), {
+				Tab: (cm) => {
+					if (cm.somethingSelected()) return cm.execCommand('indentMore');
+					if (indentMode === 'spaces') return cm.execCommand('insertSoftTab');
+					cm.replaceSelection('\t', 'end', '+input');
+				},
+				'Shift-Tab': (cm) => cm.execCommand('indentLess'),
+			}));
+
+			// Normalize indentation of any inserted text (typing, paste, drop, load)
+			cm.on('beforeChange', (cm, change) => {
+				if (indentMode === 'off' || !change.update) return;
+				const tabSize = cm.getOption('tabSize');
+				const from = change.from;
+				const linePrefix = cm.getLine(from.line).slice(0, from.ch);
+				// If the cursor is still inside the line's indentation, re-normalize
+				// that indentation together with the inserted text.
+				const prefixIsIndent = /^[ \t]*$/.test(linePrefix);
+				const text = change.text.slice();
+				let newFrom = from;
+				if (prefixIsIndent) {
+					text[0] = normalizeIndent(linePrefix + text[0], tabSize);
+					newFrom = { line: from.line, ch: 0 };
+				}
+				for (let i = 1; i < text.length; i++) {
+					text[i] = normalizeIndent(text[i], tabSize);
+				}
+				const unchanged = newFrom === from && text.every((t, i) => t === change.text[i])
+					|| newFrom !== from && text[0] === linePrefix + change.text[0]
+						&& text.every((t, i) => i === 0 || t === change.text[i]);
+				if (!unchanged) change.update(newFrom, change.to, text);
+			});
+		};
+
+		// Convert the whole document of one editor to the current mode
+		const normalizeDocument = (cm) => {
+			if (indentMode === 'off') return;
+			const tabSize = cm.getOption('tabSize');
+			cm.operation(() => {
+				for (let i = 0; i < cm.lineCount(); i++) {
+					const line = cm.getLine(i);
+					const fixed = normalizeIndent(line, tabSize);
+					if (fixed !== line) {
+						const oldIndent = line.match(/^[ \t]*/)[0].length;
+						const newIndent = fixed.match(/^[ \t]*/)[0].length;
+						cm.replaceRange(fixed.slice(0, newIndent), { line: i, ch: 0 }, { line: i, ch: oldIndent }, '+indentfix');
+					}
+				}
+			});
+		};
+
+		const enforceOnBothEditors = () => {
+			['lhs', 'rhs'].forEach((side) => {
+				const cm = mergely.cm(side);
+				setupIndentEnforcement(cm);
+				applyIndentOptions(cm);
+			});
+		};
+
+		mergely.once('updated', () => {
+			const select = document.getElementById('indent-mode');
+			select.value = indentMode;
+			select.addEventListener('change', (ev) => {
+				indentMode = ev.target.value;
+				localStorage.setItem('indentMode', indentMode);
+				enforceOnBothEditors();
+				normalizeDocument(mergely.cm('lhs'));
+				normalizeDocument(mergely.cm('rhs'));
+			});
+			// keep the dropdown open while using the select
+			select.addEventListener('click', (ev) => ev.stopPropagation());
+			enforceOnBothEditors();
+			normalizeDocument(mergely.cm('lhs'));
+			normalizeDocument(mergely.cm('rhs'));
+		});
+		mergely.on('updated', enforceOnBothEditors);
 
 		mergely.on('updated', () => {
 			const info = mergely.summary();
