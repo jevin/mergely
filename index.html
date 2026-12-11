@@ -20,8 +20,8 @@
 	<script type="text/javascript" src="https://code.jquery.com/jquery-3.6.0.slim.js"></script>
 
 	<!-- Mergely -->
-	<link type="text/css" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/mergely/5.0.0/mergely.css" />
-	<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mergely/5.0.0/mergely.min.js"></script>
+	<link type="text/css" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/mergely/5.4.7/mergely.css" />
+	<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mergely/5.4.7/mergely.min.js"></script>
 
 	<style type="text/css">
 		html, body {
@@ -76,11 +76,6 @@
 			<span class="p-1">
 				<button class="btn btn-secondary" id="next-change" title="Go next change">
 					<span class="bi-arrow-down-circle-fill" />
-				</button>
-			</span>
-			<span class="p-1">
-				<button class="btn btn-secondary" id="change-spaces-to-tabs" title="Replace spaces with tabs">
-					<span class="bi-code" />
 				</button>
 			</span>
 			<span class="p-1">
@@ -313,12 +308,6 @@
 				lines = lines.join('\n')
 				return lines
 			}
-			jQuery('#change-spaces-to-tabs').on('click', (ev) => {
-				let leftContent = mergely.get('lhs')
-				let rightContent = mergely.get('rhs')
-				mergely.lhs(leftContent.replace(/ {2,}/g, (spaces) => '\t'.repeat(spaces.length / 2)));
-				mergely.rhs(rightContent.replace(/ {2,}/g, (spaces) => '\t'.repeat(spaces.length / 2)));
-			});
 			jQuery('#dark-mode').on('click', (ev) => {
 				document.body.classList.toggle('dark-mode');
 				document.querySelector('.mergely-editor').classList.toggle('dark-mode');
